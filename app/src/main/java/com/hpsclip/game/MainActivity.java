@@ -40,19 +40,15 @@ public class MainActivity extends Activity {
         heading.setTypeface(null, Typeface.BOLD);
         layout.addView(heading);
 
-        TextView info = new TextView(this);
-        info.setText("Receive messages from your other phone over the same Wi-Fi network.");
-        info.setTextSize(16);
-        info.setPadding(0, 20, 0, 24);
-        layout.addView(info);
-
         Button start = new Button(this);
         start.setText("Start Game");
-        layout.addView(start, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        buttonParams.topMargin = 28;
+        layout.addView(start, buttonParams);
 
         status = new TextView(this);
-        status.setTextSize(14);
+        status.setTextSize(16);
         status.setPadding(0, 24, 0, 0);
         layout.addView(status);
         setContentView(layout);
@@ -61,7 +57,6 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 41);
-                status.setText("Allow notifications, then tap Start Game again.");
                 return;
             }
             startReceiver();
@@ -72,8 +67,6 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == 41 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             startReceiver();
-        } else if (requestCode == 41) {
-            status.setText("Notification permission is required to show incoming messages.");
         }
     }
 
@@ -82,9 +75,8 @@ public class MainActivity extends Activity {
         intent.putExtra("token", token);
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
         else startService(intent);
-        status.setText("Receiver started. Keep both phones on the same Wi-Fi.\n\n" +
-                "Phone IP: " + getLocalIp() + "\nPort: 8765\nPairing code: " + token +
-                "\n\nEnter these details in the sender on your Termux phone.");
+        status.setText("Phone IP: " + getLocalIp() +
+                "\nPort: 8765\nPairing code: " + token);
     }
 
     private String getLocalIp() {
