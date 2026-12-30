@@ -169,11 +169,6 @@ public class ReceiverService extends Service {
         body.setPadding(0, 10, 0, 12);
         panel.addView(body);
 
-        Button close = new Button(this);
-        close.setText("Dismiss");
-        close.setOnClickListener(v -> removeOverlay());
-        panel.addView(close);
-
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
