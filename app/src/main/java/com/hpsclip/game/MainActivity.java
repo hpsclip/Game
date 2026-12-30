@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private String token;
     private boolean waitingForBackgroundPermission = false;
+    private boolean waitingForOverlayPermission = false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -63,18 +64,18 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 41);
                 return;
             }
-            requestBackgroundPermissionThenStart();
+            requestBackgroundPermissionThenOverlay();
         });
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == 41 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            requestBackgroundPermissionThenStart();
+            requestBackgroundPermissionThenOverlay();
         }
     }
 
-    private void requestBackgroundPermissionThenStart() {
+    private void requestBackgroundPermissionThenOverlay() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
             if (power != null && !power.isIgnoringBatteryOptimizations(getPackageName())) {
@@ -89,6 +90,17 @@ public class MainActivity extends Activity {
                 }
             }
         }
+        requestOverlayPermission();
+    }
+
+    private void requestOverlayPermission() {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            waitingForOverlayPermission = true;
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+            return;
+        }
         startReceiver();
     }
 
@@ -96,7 +108,10 @@ public class MainActivity extends Activity {
         super.onResume();
         if (waitingForBackgroundPermission) {
             waitingForBackgroundPermission = false;
-            startReceiver();
+            requestOverlayPermission();
+        } else if (waitingForOverlayPermission) {
+            waitingForOverlayPermission = false;
+            if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) startReceiver();
         }
     }
 
