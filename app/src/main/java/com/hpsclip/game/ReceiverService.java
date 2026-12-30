@@ -189,7 +189,7 @@ public class ReceiverService extends Service {
             currentOverlay = new ViewHolder();
             currentOverlay.view = panel;
             mainHandler.removeCallbacks(dismissOverlay);
-            mainHandler.postDelayed(dismissOverlay, 8000);
+            mainHandler.postDelayed(dismissOverlay, 9999999);
         } catch (Exception ignored) {
             currentOverlay = null;
         }
