@@ -2,7 +2,16 @@ package com.hpsclip.game;
 
 import android.app.*;
 import android.content.*;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Typeface;
 import android.os.*;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -15,16 +24,25 @@ public class ReceiverService extends Service {
     private volatile ServerSocket server;
     private String token;
     private long lastMessageAt = 0;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private WindowManager windowManager;
+    private ViewHolder currentOverlay;
+    private final Runnable dismissOverlay = () -> removeOverlay();
+
+    private static class ViewHolder {
+        android.view.View view;
+    }
 
     @Override public void onCreate() {
         super.onCreate();
         createChannel();
         Notification n = new Notification.Builder(this, CHANNEL)
             .setContentTitle("Game is running")
-            .setContentText("Waiting for an authorized message")
+            .setContentText("Waiting for authorized messages")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setOngoing(true).build();
         startForeground(1, n);
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -84,7 +102,8 @@ public class ReceiverService extends Service {
                         writeResponse(client, "429 Too Many Requests", "Please wait before sending another message");
                     } else {
                         lastMessageAt = now;
-                        showMessage(message);
+                        String safeMessage = message;
+                        mainHandler.post(() -> showOverlay(safeMessage));
                         writeResponse(client, "200 OK", "Delivered");
                     }
                 } catch (SocketTimeoutException ignored) {
@@ -127,24 +146,71 @@ public class ReceiverService extends Service {
         out.flush();
     }
 
-    private void showMessage(String message) {
-        Notification n = new Notification.Builder(this, CHANNEL)
-            .setContentTitle("Game")
-            .setContentText(message)
-            .setStyle(new Notification.BigTextStyle().bigText(message))
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setAutoCancel(true).build();
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.notify((int)(System.currentTimeMillis() & 0x7fffffff), n);
+    private void showOverlay(String message) {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) return;
+        removeOverlay();
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(22, 18, 18, 16);
+        panel.setBackgroundColor(Color.rgb(32, 34, 38));
+        panel.setElevation(12f);
+
+        TextView title = new TextView(this);
+        title.setText("Game");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(17);
+        title.setTypeface(null, Typeface.BOLD);
+        panel.addView(title);
+
+        TextView body = new TextView(this);
+        body.setText(message);
+        body.setTextColor(Color.WHITE);
+        body.setTextSize(16);
+        body.setPadding(0, 10, 0, 12);
+        panel.addView(body);
+
+        Button close = new Button(this);
+        close.setText("Dismiss");
+        close.setOnClickListener(v -> removeOverlay());
+        panel.addView(close);
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                        : WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        params.y = 36;
+        try {
+            windowManager.addView(panel, params);
+            currentOverlay = new ViewHolder();
+            currentOverlay.view = panel;
+            mainHandler.removeCallbacks(dismissOverlay);
+            mainHandler.postDelayed(dismissOverlay, 8000);
+        } catch (Exception ignored) {
+            currentOverlay = null;
+        }
+    }
+
+    private void removeOverlay() {
+        mainHandler.removeCallbacks(dismissOverlay);
+        if (currentOverlay != null && currentOverlay.view != null) {
+            try { windowManager.removeView(currentOverlay.view); } catch (Exception ignored) {}
+            currentOverlay = null;
+        }
     }
 
     private void createChannel() {
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "Game messages", NotificationManager.IMPORTANCE_DEFAULT);
+        NotificationChannel channel = new NotificationChannel(CHANNEL, "Game background service", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
 
     @Override public void onDestroy() {
         running = false;
+        mainHandler.post(this::removeOverlay);
         try { if (server != null) server.close(); } catch (Exception ignored) {}
         super.onDestroy();
     }
