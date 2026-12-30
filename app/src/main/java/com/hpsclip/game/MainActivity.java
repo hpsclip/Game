@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.net.Uri;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -19,6 +22,7 @@ import java.util.Collections;
 public class MainActivity extends Activity {
     private TextView status;
     private String token;
+    private boolean waitingForBackgroundPermission = false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -59,13 +63,39 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 41);
                 return;
             }
-            startReceiver();
+            requestBackgroundPermissionThenStart();
         });
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == 41 && results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            requestBackgroundPermissionThenStart();
+        }
+    }
+
+    private void requestBackgroundPermissionThenStart() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+            if (power != null && !power.isIgnoringBatteryOptimizations(getPackageName())) {
+                waitingForBackgroundPermission = true;
+                try {
+                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    intent.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(intent);
+                    return;
+                } catch (Exception ignored) {
+                    waitingForBackgroundPermission = false;
+                }
+            }
+        }
+        startReceiver();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (waitingForBackgroundPermission) {
+            waitingForBackgroundPermission = false;
             startReceiver();
         }
     }
