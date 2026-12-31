@@ -40,8 +40,8 @@ while True:
         break
     if not message:
         continue
-    if len(message) > 500:
-        print("Message too long. Maximum is 500 characters.")
+    if len(message) > 9999:
+        print("Message too long. Maximum is 9999 characters.")
         continue
 
     connection = None
