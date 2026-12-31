@@ -77,7 +77,7 @@ public class ReceiverService extends Service {
                         }
                         if (lower.startsWith("x-game-token:")) suppliedToken = line.substring(13).trim();
                     }
-                    if (length < 1 || length > 2000 || token == null || !constantTimeEquals(token, suppliedToken)) {
+                    if (length < 1 || length > 40000 || token == null || !constantTimeEquals(token, suppliedToken)) {
                         writeResponse(client, "403 Forbidden", "Not authorized or invalid length");
                         continue;
                     }
