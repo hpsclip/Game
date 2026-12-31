@@ -45,17 +45,17 @@ def read_message():
     print("You: ", end="", flush=True)
     try:
         tty.setraw(fd)
-        sys.stdout.write("\\x1b[?2004h")
+        sys.stdout.write("\x1b[?2004h")
         sys.stdout.flush()
         while True:
             char = sys.stdin.read(1)
             if not char:
                 return message
 
-            if char == "\\x03":
+            if char == "\x03":
                 raise KeyboardInterrupt
 
-            if char == "\\x1b":
+            if char == "\x1b":
                 sequence = ""
                 for _ in range(5):
                     sequence += sys.stdin.read(1)
@@ -65,20 +65,20 @@ def read_message():
                     pasted = False
                 continue
 
-            if char in ("\\r", "\\n"):
+            if char in ("\r", "\n"):
                 if pasted:
-                    message += "\\n"
-                    sys.stdout.write("\\r\\n")
+                    message += "\n"
+                    sys.stdout.write("\r\n")
                     sys.stdout.flush()
                     continue
-                sys.stdout.write("\\r\\n")
+                sys.stdout.write("\r\n")
                 sys.stdout.flush()
                 return message
 
-            if char in ("\\x7f", "\\b"):
+            if char in ("\x7f", "\b"):
                 if message:
                     message = message[:-1]
-                    sys.stdout.write("\\b \\b")
+                    sys.stdout.write("\b \b")
                     sys.stdout.flush()
                 continue
 
@@ -87,7 +87,7 @@ def read_message():
                 sys.stdout.write(char)
                 sys.stdout.flush()
     finally:
-        sys.stdout.write("\\x1b[?2004l")
+        sys.stdout.write("\x1b[?2004l")
         sys.stdout.flush()
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)
 
@@ -96,7 +96,7 @@ while True:
     try:
         message = read_message().strip()
     except KeyboardInterrupt:
-        print("\\nSender closed.")
+        print("\nSender closed.")
         break
     if message.lower() == "/exit":
         print("Sender closed.")
