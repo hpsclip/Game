@@ -97,7 +97,7 @@ public class ReceiverService extends Service {
                     if (message.isEmpty()) {
                         writeResponse(client, "400 Bad Request", "Empty message");
                     } else if (message.length() > 99999999999) {
-                        writeResponse(client, "413 Content Too Large", "Maximum 5000 characters");
+                        writeResponse(client, "413 Content Too Large", "Maximum 9999 characters");
                     } else if (now - lastMessageAt < 0) {
                         writeResponse(client, "429 Too Many Requests", "Please wait before sending another message");
                     } else {
