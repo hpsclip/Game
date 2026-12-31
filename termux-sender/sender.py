@@ -34,6 +34,7 @@ print("\nConnected details entered. Type a message and press Enter to send.")
 print("Type /exit to close the sender.\n")
 
 def read_message():
+    import os
     import sys
     import tty
     import termios
@@ -41,14 +42,14 @@ def read_message():
     fd = sys.stdin.fileno()
     previous = termios.tcgetattr(fd)
     message = ""
-    pasted = False
+    paste_buffer = ""
+    in_paste = False
     print("You: ", end="", flush=True)
     try:
         tty.setraw(fd)
-        sys.stdout.write("\x1b[?2004h")
-        sys.stdout.flush()
+        os.write(sys.stdout.fileno(), b"\x1b[?2004h")
         while True:
-            char = sys.stdin.read(1)
+            char = os.read(fd, 1).decode("utf-8", errors="ignore")
             if not char:
                 return message
 
@@ -56,39 +57,40 @@ def read_message():
                 raise KeyboardInterrupt
 
             if char == "\x1b":
-                sequence = ""
-                for _ in range(5):
-                    sequence += sys.stdin.read(1)
+                sequence = os.read(fd, 5).decode("ascii", errors="ignore")
                 if sequence == "[200~":
-                    pasted = True
+                    in_paste = True
                 elif sequence == "[201~":
-                    pasted = False
+                    in_paste = False
+                    if paste_buffer:
+                        message += paste_buffer
+                        sys.stdout.write(paste_buffer)
+                        sys.stdout.flush()
+                        paste_buffer = ""
+                continue
+
+            if in_paste:
+                paste_buffer += char
                 continue
 
             if char in ("\r", "\n"):
-                if pasted:
-                    message += "\n"
-                    sys.stdout.write("\r\n")
-                    sys.stdout.flush()
-                    continue
                 sys.stdout.write("\r\n")
                 sys.stdout.flush()
                 return message
 
-            if char in ("\x7f", "\b"):
+            if char in ("\x7f", "\x08"):
                 if message:
                     message = message[:-1]
                     sys.stdout.write("\b \b")
                     sys.stdout.flush()
                 continue
 
-            if char.isprintable() or char == "\\t":
+            if char.isprintable() or char == "\t":
                 message += char
                 sys.stdout.write(char)
                 sys.stdout.flush()
     finally:
-        sys.stdout.write("\x1b[?2004l")
-        sys.stdout.flush()
+        os.write(sys.stdout.fileno(), b"\x1b[?2004l")
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)
 
 
