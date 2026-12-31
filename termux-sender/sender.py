@@ -35,62 +35,60 @@ print("Type /exit to close the sender.\n")
 
 def read_message():
     import os
+    import select
     import sys
+    import time
     import tty
     import termios
 
     fd = sys.stdin.fileno()
     previous = termios.tcgetattr(fd)
     message = ""
-    paste_buffer = ""
-    in_paste = False
     print("You: ", end="", flush=True)
     try:
         tty.setraw(fd)
-        os.write(sys.stdout.fileno(), b"\x1b[?2004h")
         while True:
-            char = os.read(fd, 1).decode("utf-8", errors="ignore")
-            if not char:
+            ready, _, _ = select.select([fd], [], [], None)
+            if not ready:
+                continue
+            data = os.read(fd, 4096).decode("utf-8", errors="replace")
+            if not data:
                 return message
 
-            if char == "\x03":
-                raise KeyboardInterrupt
-
-            if char == "\x1b":
-                sequence = os.read(fd, 5).decode("ascii", errors="ignore")
-                if sequence == "[200~":
-                    in_paste = True
-                elif sequence == "[201~":
-                    in_paste = False
-                    if paste_buffer:
-                        message += paste_buffer
-                        sys.stdout.write(paste_buffer)
+            for index, char in enumerate(data):
+                if char == "\x03":
+                    raise KeyboardInterrupt
+                if char in ("\r", "\n"):
+                    # Android keyboards may paste several lines at once.
+                    # Wait briefly for the rest of a multiline paste before sending.
+                    remaining = data[index + 1:]
+                    if remaining:
+                        message += "\n" + remaining.replace("\r\n", "\n").replace("\r", "\n")
+                        sys.stdout.write("\r\n" + remaining)
                         sys.stdout.flush()
-                        paste_buffer = ""
-                continue
-
-            if in_paste:
-                paste_buffer += char
-                continue
-
-            if char in ("\r", "\n"):
-                sys.stdout.write("\r\n")
-                sys.stdout.flush()
-                return message
-
-            if char in ("\x7f", "\x08"):
-                if message:
-                    message = message[:-1]
-                    sys.stdout.write("\b \b")
+                        break
+                    ready, _, _ = select.select([fd], [], [], 0.35)
+                    if ready:
+                        more = os.read(fd, 4096).decode("utf-8", errors="replace")
+                        if more:
+                            message += "\n" + more.replace("\r\n", "\n").replace("\r", "\n")
+                            sys.stdout.write("\r\n" + more)
+                            sys.stdout.flush()
+                            break
+                    sys.stdout.write("\r\n")
                     sys.stdout.flush()
-                continue
-
-            if char.isprintable() or char == "\t":
-                message += char
-                sys.stdout.write(char)
-                sys.stdout.flush()
+                    return message
+                if char in ("\x7f", "\x08"):
+                    if message:
+                        message = message[:-1]
+                        sys.stdout.write("\b \b")
+                        sys.stdout.flush()
+                    continue
+                if char.isprintable() or char == "\t":
+                    message += char
+                    sys.stdout.write(char)
+                    sys.stdout.flush()
     finally:
-        os.write(sys.stdout.fileno(), b"\x1b[?2004l")
         termios.tcsetattr(fd, termios.TCSADRAIN, previous)
 
 
